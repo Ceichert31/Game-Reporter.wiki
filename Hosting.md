@@ -1,6 +1,3 @@
-
-### Hosting
-
 Game-Reporter requires a hosting service to run the API. I recommend [Render](https://render.com/) as it has a free tier. The free tier does have a slow startup time, so bug reports may take about a minute to come in. 
 
 1. Fork this repository so you have your own version of it.
