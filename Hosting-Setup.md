@@ -24,3 +24,4 @@ Game-Reporter requires a hosting service to run the API. I recommend [Render](ht
 8. Your link to your API will be here on the dashboard. This is what allows you to send POST Requests.
 <img width="438" height="158" alt="image" src="https://github.com/user-attachments/assets/388931f4-b031-48b2-82fd-367dfc411ffb" />
 
+Great work setting up your API! Now you can read about implementing your bug-reporter in-engine [here](https://github.com/Ceichert31/Game-Reporter/wiki/In%E2%80%90Engine-Implementation).
