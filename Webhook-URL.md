@@ -1,0 +1,1 @@
+A Discord webhook URL is needed to send the bug report messages to a channel. 
