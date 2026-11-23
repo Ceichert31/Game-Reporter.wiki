@@ -16,7 +16,7 @@ Game-Reporter requires a hosting service to run the API. I recommend [Render](ht
 5. Select the free plan
 <img width="1208" height="311" alt="image" src="https://github.com/user-attachments/assets/d9b27471-37cd-4550-97bf-435eb65a8094" />
 
-6. For your environment variables, add two entries. One is the **Discord Webhook URL**. The other is the fallback port. Make sure to copy the key names in the image. Take your **Discord Webhook URL** and paste it into the value section. 
+6. For your environment variables, add two entries. One is the **Discord Webhook URL**. The other is the fallback port. Make sure to copy the key names in the image. Take your **Discord Webhook URL** and paste it into the value section. If you haven't created a Webhook URL yet, follow [this guide](https://github.com/Ceichert31/Game-Reporter/wiki/Webhook-URL) to set that up. 
 <img width="926" height="126" alt="image" src="https://github.com/user-attachments/assets/a6585949-2e06-47de-9c6c-ae9fef85a3cb" />
 
 7. Now you can click **Deploy** at the bottom of the screen, and then navigate to your dashboard.
