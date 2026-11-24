@@ -1,36 +1,183 @@
 ### C# Implementation
 ```C#
 using System;
-using System.Net.Http;
-using System.Net.Http.Json;
-using System.Threading.Tasks;
+using System.Collections;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
 
-
-public class BugReport
+public class Reporter : MonoBehaviour
 {
-	public string Title { get; set; }
-	public string Message { get; set; }
-}
+    public enum Severity { LOW, MEDIUM, HIGH, CRITICAL }
 
-/// Handles sending HTTP POST requests to the reporter API
-public class Reporter
-{
-	private string reportUrl = "https://<your-render-domain>.onrender.com"
-	private readonly HttpClient client = new HttpClient();
+    [Serializable]
+    private class Report
+    {
+        public string title;
+        public string message;
+        public string severity;
+    }
+    
+    private const int ImageQuality = 80;
+    private const int MaxLogBytes = 64 * 1024;
 
-	private async Task SubmitBugReport(report BugReport)
-	{
-		try
-		{
-			var response = await client.PostAsJsonAsync(reportUrl, report);
+    [Header("HTTP Settings")]
+    [SerializeField] private string reportUrl = "https://<your-render-domain>.onrender.com/api/report";
+    [SerializeField] private int requestTimeout = 60;
 
-			response.EnsureSuccessStatusCode();
-		}
-		catch (HttpRequestException e)
-		{
-			Console.WriteLine($"Failed to submit bug report: {e.Message}");
-		}
-	}
+    private Texture2D _screenshot;
+
+    // Only call this before the menu is open when opening the bug report menu
+    public void CaptureScreenshot(Action onCaptured = null)
+    {
+        StartCoroutine(CaptureRoutine(onCaptured));
+    }
+
+    private IEnumerator CaptureRoutine(Action onCaptured)
+    {
+        yield return new WaitForEndOfFrame();
+
+        if (_screenshot != null) Destroy(_screenshot);
+        _screenshot = ScreenCapture.CaptureScreenshotAsTexture();
+
+        onCaptured?.Invoke();
+    }
+
+    /// This is the send button on click logic, 
+    // make sure to hook it up to your send report button.
+    /// Replace the placeholder values with UI input fields.
+    public void OnSendButtonPressed()
+    {
+        SendReport("User input title here", "User input message here", Severity.MEDIUM);
+    }
+
+    /// Constructs the report into a JSON/Multipart format.
+    public void SendReport(string title, string message, Severity severity)
+    {
+        var report = new Report
+        {
+            title = title,
+            message = message,
+            severity = severity.ToString()
+        };
+
+       // This handles packing the screenshot, not taking it.
+       // That logic needs to be hooked up. 
+        byte[] screenshot = _screenshot != null
+            ? _screenshot.EncodeToJPG(ImageQuality)
+            : Array.Empty<byte>();
+
+        string logText = ReadLogTail();
+
+        StartCoroutine(Send(report, screenshot, logText));
+    }
+
+    /// Unity logs are big, so this only reads the last 64 kilobytes of it. 
+    private static string ReadLogTail()
+    {
+        string path = Application.consoleLogPath;
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) return string.Empty;
+
+        try
+        {
+            using (var filestream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                long start = Math.Max(0, filestream.Length - MaxLogBytes);
+                filestream.Seek(start, SeekOrigin.Begin);
+
+                var buffer = new byte[filestream.Length - start];
+                int read = 0;
+                while (read < buffer.Length)
+                {
+                    int fileIterator = filestream.Read(buffer, read, buffer.Length - read);
+                    if (fileIterator == 0) break;
+                    read += fileIterator;
+                }
+                return Encoding.UTF8.GetString(buffer, 0, read);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"Couldn't read log file: {e.Message}");
+            return string.Empty;
+        }
+    }
+
+    /// Sends an HTTP POST request to the API. 
+    private IEnumerator Send(Report report, byte[] screenshot, string logText)
+    {
+        string json = JsonUtility.ToJson(report);
+        byte[] body;
+        string contentType;
+
+        // If we don't have a screenshot or log attachment,
+        // just send the request as a JSON request and not Multipart. 
+        if (screenshot.Length == 0 && string.IsNullOrEmpty(logText))
+        {
+            body = Encoding.UTF8.GetBytes(json);
+            contentType = "application/json";
+        }
+        else
+        {
+            string boundary = "BugBoundary" + Guid.NewGuid().ToString("N");
+            using (var ms = new MemoryStream())
+            {
+                WritePart(ms, boundary, "name=\"report\"", "application/json",
+                    Encoding.UTF8.GetBytes(json));
+
+                if (screenshot.Length > 0)
+                    WritePart(ms, boundary, "name=\"screenshot\"; filename=\"screenshot.jpg\"",
+                        "image/jpeg", screenshot);
+
+                if (!string.IsNullOrEmpty(logText))
+                    WritePart(ms, boundary, "name=\"log\"; filename=\"log.txt\"",
+                        "text/plain", Encoding.UTF8.GetBytes(logText));
+
+                WriteString(ms, $"--{boundary}--\r\n");
+                body = ms.ToArray();
+            }
+            contentType = "multipart/form-data; boundary=" + boundary;
+        }
+
+        using (var request = new UnityWebRequest(reportUrl, UnityWebRequest.kHttpVerbPOST))
+        {
+            request.uploadHandler = new UploadHandlerRaw(body) { contentType = contentType };
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.SetRequestHeader("Content-Type", contentType);
+            request.timeout = requestTimeout;
+
+            Debug.Log("Sending report...");
+            yield return request.SendWebRequest();
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                Debug.Log("Report sent.");
+            }
+            else
+            {
+                Debug.LogWarning($"Couldn't send the report ({request.error}). " +
+                                 "Check your internet connection and try again.");
+            }
+        }
+    }
+
+    private static void WritePart(Stream stream, string boundary, string disposition,
+        string contentType, byte[] data)
+    {
+        WriteString(stream,
+            $"--{boundary}\r\n" +
+            $"Content-Disposition: form-data; {disposition}\r\n" +
+            $"Content-Type: {contentType}\r\n\r\n");
+        stream.Write(data, 0, data.Length);
+        WriteString(stream, "\r\n");
+    }
+
+    private static void WriteString(Stream stream, string s)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(s);
+        stream.Write(bytes, 0, bytes.Length);
+    }
 }
 ```
 ### GDScript Implementation
@@ -38,6 +185,7 @@ This implementation only includes the backend logic for sending reports. The fro
 ```GDScript
 
 const IMAGE_QUALITY: float = 0.8
+const MAX_LOG_BYTES: int = 64 * 1024
 
 @export_category("HTTP Settings")
 @export var report_url := "https://<your-render-domain>.onrender.com/api/report"
@@ -49,8 +197,8 @@ var _screenshot: Image
 func _ready() -> void:
 	_http.timeout = request_timeout
 
-## This is the logic called when the report is submitted
-## This function constructs the data into a format that the API can recieve
+## This is the logic called when the report is submitted.
+## This function constructs the data into a format that the API can recieve.
 func _on_send_button_pressed() -> void:
 	var report := {
 		"title": "User input title here",
@@ -58,16 +206,16 @@ func _on_send_button_pressed() -> void:
 		"severity": "User input severity here. (Must match LOW, MEDIUM, HIGH, CRITICAL)",
 	}
 
-        # This only packs and sends the screenshot; the logic for taking a screenshot should happen
-        # when the menu is opened
+        # This only packs and sends the screenshot, the logic for taking a screenshot should happen
+        # when the menu is opened.
 	var screenshot := PackedByteArray()
 	screenshot = _screenshot.save_jpg_to_buffer(IMAGE_QUALITY)
 
-	var log_text := FileAccess.get_file_as_string("user://logs/godot.log").right(64 * 1024)
+	var log_text := FileAccess.get_file_as_string("user://logs/godot.log").right(MAX_LOG_BYTES)
 
 	_send(report, screenshot, log_text)
 
-## This sends the actual HTTP request 
+## This sends the actual HTTP request.
 func _send(report: Dictionary, screenshot: PackedByteArray, log_text: String) -> void:
 	var err: Error
 	if screenshot.is_empty() and log_text.is_empty():
