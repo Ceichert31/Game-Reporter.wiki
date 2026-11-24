@@ -1,3 +1,7 @@
+> [!IMPORTANT] 
+> These implementations are only for the backend logic. 
+  You will need to build your own frontend and bug-report UI/UI logic. 
+
 ### C# Implementation
 ```C#
 using System;
@@ -181,7 +185,6 @@ public class Reporter : MonoBehaviour
 }
 ```
 ### GDScript Implementation
-This implementation only includes the backend logic for sending reports. The frontend is not implemented here.
 ```GDScript
 
 const IMAGE_QUALITY: float = 0.8
