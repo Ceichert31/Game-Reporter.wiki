@@ -89,7 +89,7 @@ func _send(report: Dictionary, screenshot: PackedByteArray, log_text: String) ->
 				HTTPClient.METHOD_POST, body)
 
 	if err == OK:
-            print("Sending report...")
+        print("Sending report...")
 	else:
 		print("Couldn't send the report. Check your internet connection and try again.")
 ```
