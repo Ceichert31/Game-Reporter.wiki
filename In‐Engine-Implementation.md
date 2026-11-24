@@ -34,24 +34,60 @@ public class Reporter
 }
 ```
 ### GDScript Implementation
+This implementation only includes the backend logic for sending reports. The frontend is not implemented here.
 ```GDScript
-var _report_url := "https://<your-render-domain>.onrender.com"
 
-func submit_bug_report(title: String, message: String) -> void:
-  var report = {
-    "title": title,
-    "message": message
-  }
+const IMAGE_QUALITY: float = 0.8
 
-  var json_string = JSON.stringify(report)
-  var headers = ["Content-Type: application/json"]
-  var response = http_request.request(
-		url, 
-		headers, 
-		HTTPClient.METHOD_POST, 
-		json_string
-	)
+@export_category("HTTP Settings")
+@export var report_url := "https://bug-report-api-bmwe.onrender.com/api/report"
+@export var request_timeout: float = 60.0
+@export var close_on_send := true
 
-  if response != OK:
-		push_error("An error occurred while trying to submit the bug report. Please check your internet connection and try again.")
+@onready var _http := HTTPRequest.new()
+var _screenshot: Image
+
+## This is the logic called when the report is submitted
+## This function constructs the data into a format that the API can recieve
+func _on_send_button_pressed() -> void:
+	var report := {
+		"title": "User input title here",
+		"message": "User input message here",
+		"severity": "User input severity here. (Must match LOW, MEDIUM, HIGH, CRITICAL)",
+	}
+
+        # This only packs and sends the screenshot; the logic for taking a screenshot should happen
+        # when the menu is opened
+	var screenshot := PackedByteArray()
+	screenshot = _screenshot.save_jpg_to_buffer(IMAGE_QUALITY)
+
+	var log_text := FileAccess.get_file_as_string("user://logs/godot.log").right(64 * 1024)
+
+	_send(report, screenshot, log_text)
+
+## This sends the actual HTTP request 
+func _send(report: Dictionary, screenshot: PackedByteArray, log_text: String) -> void:
+	var err: Error
+	if screenshot.is_empty() and log_text.is_empty():
+		err = _http.request(report_url, ["Content-Type: application/json"],
+				HTTPClient.METHOD_POST, JSON.stringify(report))
+	else:
+		var boundary := "BugBoundary"
+		var body := _part(boundary, 'name="report"', "application/json",
+				JSON.stringify(report).to_utf8_buffer())
+		if not screenshot.is_empty():
+			body += _part(boundary, 'name="screenshot"; filename="screenshot.jpg"',
+					"image/jpeg", screenshot)
+		if not log_text.is_empty():
+			body += _part(boundary, 'name="log"; filename="log.txt"',
+					"text/plain", log_text.to_utf8_buffer())
+		body += ("--%s--\r\n" % boundary).to_utf8_buffer()
+		err = _http.request_raw(report_url,
+				["Content-Type: multipart/form-data; boundary=" + boundary],
+				HTTPClient.METHOD_POST, body)
+
+	if err == OK:
+                print("Sending report...")
+	else:
+		print("Couldn't send the report. Check your internet connection and try again.")
 ```
