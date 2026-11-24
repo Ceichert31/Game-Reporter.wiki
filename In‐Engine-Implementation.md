@@ -240,4 +240,9 @@ func _send(report: Dictionary, screenshot: PackedByteArray, log_text: String) ->
         print("Sending report...")
 	else:
 		print("Couldn't send the report. Check your internet connection and try again.")
+	
+	
+## Call this before opening the menu.	
+func _take_screenshot() -> void:	
+    _screenshot = get_viewport().get_texture().get_image()
 ```
