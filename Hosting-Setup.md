@@ -1,7 +1,7 @@
 > [!TIP]
 > If you have trouble setting Render up, make a post in [Discussions](https://github.com/Ceichert31/Game-Reporter/discussions).
 
-Game-Reporter requires a hosting service to run the API. I recommend [Render](https://render.com/) as it has a free tier. The free tier does have a slow startup time, so bug reports may take about a minute to come in. 
+Game Reporter requires a hosting service to run the API. I recommend [Render](https://render.com/) as it has a free tier. The free tier does have a slow startup time, so bug reports may take about a minute to come in. 
 
 1. Fork this repository so you have your own version of it.
 <img width="928" height="94" alt="image" src="https://github.com/user-attachments/assets/a2ede2e4-1e02-4c15-8dd8-7c8995cc6d3e" />
