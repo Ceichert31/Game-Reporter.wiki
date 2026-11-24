@@ -42,10 +42,12 @@ const IMAGE_QUALITY: float = 0.8
 @export_category("HTTP Settings")
 @export var report_url := "https://bug-report-api-bmwe.onrender.com/api/report"
 @export var request_timeout: float = 60.0
-@export var close_on_send := true
 
 @onready var _http := HTTPRequest.new()
 var _screenshot: Image
+
+func _ready() -> void:
+	_http.timeout = request_timeout
 
 ## This is the logic called when the report is submitted
 ## This function constructs the data into a format that the API can recieve
