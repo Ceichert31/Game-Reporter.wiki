@@ -40,7 +40,7 @@ This implementation only includes the backend logic for sending reports. The fro
 const IMAGE_QUALITY: float = 0.8
 
 @export_category("HTTP Settings")
-@export var report_url := "https://bug-report-api-bmwe.onrender.com/api/report"
+@export var report_url := "https://<your-render-domain>.onrender.com/api/report"
 @export var request_timeout: float = 60.0
 
 @onready var _http := HTTPRequest.new()
